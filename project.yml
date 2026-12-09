@@ -1,0 +1,29 @@
+name: Lumenplus
+options:
+  bundleIdPrefix: be.lumenplus
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: nl
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    VERSIONING_SYSTEM: apple-generic
+targets:
+  Lumenplus:
+    type: application
+    platform: iOS
+    sources:
+      - path: Lumenplus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: be.lumenplus.app
+        PRODUCT_NAME: Lumenplus
+        INFOPLIST_FILE: Lumenplus/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: NO
+    scheme: {}
