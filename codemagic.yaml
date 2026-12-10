@@ -38,9 +38,23 @@ workflows:
         script: keychain initialize
       - name: Certificaat en provisioning profile ophalen/aanmaken
         script: |
-          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create --verbose
-          keychain add-certificates
+          set -e
+          mkdir -p "$HOME/lp-profiles" "$HOME/lp-certs"
+          echo "== Bundle ID's in je Apple-account =="
+          app-store-connect bundle-ids list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier || true
+          echo "== Ophalen/aanmaken =="
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --platform IOS --type IOS_APP_STORE \
+            --strict-match-identifier --create \
+            --profiles-dir "$HOME/lp-profiles" --certificates-dir "$HOME/lp-certs"
+          echo "== Opgeslagen =="
+          ls -la "$HOME/lp-profiles" "$HOME/lp-certs"
+          ls "$HOME/lp-profiles"/*.mobileprovision >/dev/null 2>&1 || { echo "FOUT: geen provisioning profile opgeslagen"; exit 1; }
+          keychain add-certificates --certificate "$HOME/lp-certs/*.p12"
           keychain list-certificates
+          # Ook in de standaardmap van Xcode zetten
+          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$HOME/lp-profiles"/*.mobileprovision "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"
+          cp "$HOME/lp-profiles"/*.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/"
       - name: Buildnummer verhogen
         script: |
           agvtool new-version -all $((BUILD_NUMBER + 1))
@@ -50,7 +64,7 @@ workflows:
           # App Store-profiel voor be.lumenplus.app zoeken (zonder toestellenlijst = distributie)
           UUID=""; TEAM=""
           # Xcode 16+ bewaart profielen in UserData; oudere CLI-versies in MobileDevice
-          find "$HOME/Library" -name '*.mobileprovision' 2>/dev/null > /tmp/profiles.txt || true
+          ls "$HOME/lp-profiles"/*.mobileprovision > /tmp/profiles.txt
           echo "Gevonden profielbestanden:"; cat /tmp/profiles.txt
           while IFS= read -r f; do
             security cms -D -i "$f" > /tmp/p.plist 2>/dev/null || continue
