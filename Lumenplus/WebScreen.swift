@@ -103,6 +103,8 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
             let p = wv.estimatedProgress
             Task { @MainActor in self?.progress = p }
         }
+        // Meteen beginnen met laden (niet wachten op onAppear: bij programmatische navigatie komt die soms niet)
+        DispatchQueue.main.async { [weak self] in self?.startIfNeeded() }
     }
 
     func startIfNeeded() {
@@ -114,6 +116,14 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
     func load() {
         error = nil
         httpAuthAttempts = 0
+        if tile.isDemo {
+            guard let f = Bundle.main.url(forResource: "demo", withExtension: "html"),
+                  let html = try? String(contentsOf: f, encoding: .utf8) else {
+                error = "Demopagina niet gevonden in de app."; return
+            }
+            webView.loadHTMLString(html, baseURL: URL(string: "https://demo.lumenplus.be/"))
+            return
+        }
         guard let url = tile.resolvedURL else { error = "Geen geldig adres ingesteld."; return }
         if url.isFileURL {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())

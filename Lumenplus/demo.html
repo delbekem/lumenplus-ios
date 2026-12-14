@@ -51,12 +51,13 @@
 </div>
 
 <script>
-  var S = JSON.parse(localStorage.getItem('lp-demo') || 'null') || {
+  function load() { try { return JSON.parse(localStorage.getItem('lp-demo') || 'null'); } catch (e) { return null; } }
+  var S = load() || {
     lights: [['Woonkamer', 1, 80], ['Keuken', 0, 100], ['Eettafel', 1, 60], ['Terras', 0, 100], ['Hal', 0, 100], ['Slaapkamer', 0, 40]],
     shutters: [['Woonkamer', 100], ['Keuken', 100], ['Slaapkamer', 0]],
     sp: 21
   };
-  function save() { localStorage.setItem('lp-demo', JSON.stringify(S)); }
+  function save() { try { localStorage.setItem('lp-demo', JSON.stringify(S)); } catch (e) {} }
   function render() {
     var l = document.getElementById('lights'); l.innerHTML = '';
     S.lights.forEach(function (x, i) {

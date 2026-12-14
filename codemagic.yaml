@@ -147,7 +147,7 @@ workflows:
             for s in main web about settings; do
               xcrun simctl terminate "$1" be.lumenplus.app 2>/dev/null || true
               xcrun simctl launch "$1" be.lumenplus.app -LPDemo YES -LPScreen "$s"
-              sleep 10
+              sleep 12
               xcrun simctl io "$1" screenshot "screenshots/$2-$s.png"
             done
             xcrun simctl shutdown "$1" || true
@@ -157,8 +157,12 @@ workflows:
           echo "iPhone: $IPHONE  iPad: $IPAD"
           [ -n "$IPHONE" ] && shoot "$IPHONE" iphone69
           [ -n "$IPAD" ] && shoot "$IPAD" ipad13
-          for f in screenshots/*.png; do echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | tail -2 | awk '{print $2}' | xargs)"; done
-          cd screenshots && zip -q ../screenshots.zip *.png
+          # Zonder transparantie (alfakanaal) voor App Store Connect: omzetten naar JPEG
+          for f in screenshots/*.png; do
+            sips -s format jpeg -s formatOptions 95 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "${f%.png}.jpg: $(sips -g pixelWidth -g pixelHeight "${f%.png}.jpg" | tail -2 | awk '{print $2}' | xargs)"
+          done
+          cd screenshots && zip -q ../screenshots.zip *.jpg
     artifacts:
       - screenshots.zip
-      - screenshots/*.png
+      - screenshots/*.jpg
