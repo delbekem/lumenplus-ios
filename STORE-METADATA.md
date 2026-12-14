@@ -42,7 +42,7 @@ Vragen? info@lumenplus.be
 
 ## App Review-informatie
 - Aanmelden vereist: **Nee** (de app heeft geen account; de demo werkt zonder login)
-- Contact: (voornaam + naam invullen), telefoon +32 476 39 37 68, info@lumenplus.be
+- Contact: Michiel Delbeke, telefoon +32 476 39 37 68, info@lumenplus.be
 - **Notities** (Engels, voor de reviewer):
 
 ```
