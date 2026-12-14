@@ -109,3 +109,56 @@ workflows:
         key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
         issuer_id: $APP_STORE_CONNECT_ISSUER_ID
         submit_to_testflight: false   # interne testers (jezelf) hebben geen Apple-review nodig
+
+  ios-screenshots:
+    name: App Store-screenshots (simulator)
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+    scripts:
+      - name: Xcode-project genereren (XcodeGen)
+        script: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Bouwen voor simulator
+        script: |
+          xcodebuild -project Lumenplus.xcodeproj -scheme Lumenplus -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build | xcpretty || exit ${PIPESTATUS[0]}
+      - name: Screenshots maken
+        script: |
+          set -e
+          APP=build/dd/Build/Products/Debug-iphonesimulator/Lumenplus.app
+          mkdir -p screenshots
+          pick() {  # nieuwste simulator waarvan de naam overeenkomt
+            xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          pat = re.compile(sys.argv[1]); d = json.load(sys.stdin)["devices"]
+          c = sorted((rt, x["udid"]) for rt, l in d.items() if ".iOS-" in rt for x in l if pat.search(x["name"]))
+          print(c[-1][1] if c else "")' "$1"
+          }
+          shoot() {  # $1 = udid, $2 = voorvoegsel
+            xcrun simctl boot "$1" || true
+            xcrun simctl bootstatus "$1" -b
+            xcrun simctl status_bar "$1" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
+              --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
+            xcrun simctl install "$1" "$APP"
+            for s in main web about settings; do
+              xcrun simctl terminate "$1" be.lumenplus.app 2>/dev/null || true
+              xcrun simctl launch "$1" be.lumenplus.app -LPDemo YES -LPScreen "$s"
+              sleep 10
+              xcrun simctl io "$1" screenshot "screenshots/$2-$s.png"
+            done
+            xcrun simctl shutdown "$1" || true
+          }
+          IPHONE=$(pick 'iPhone .*Pro Max$')
+          IPAD=$(pick 'iPad Pro 13')
+          echo "iPhone: $IPHONE  iPad: $IPAD"
+          [ -n "$IPHONE" ] && shoot "$IPHONE" iphone69
+          [ -n "$IPAD" ] && shoot "$IPAD" ipad13
+          for f in screenshots/*.png; do echo "$f: $(sips -g pixelWidth -g pixelHeight "$f" | tail -2 | awk '{print $2}' | xargs)"; done
+          cd screenshots && zip -q ../screenshots.zip *.png
+    artifacts:
+      - screenshots.zip
+      - screenshots/*.png

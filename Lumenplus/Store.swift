@@ -55,14 +55,19 @@ struct Tile: Codable, Identifiable, Equatable {
     var displayLabel: String { label.trimmed.isEmpty ? "Knop \(index + 1)" : label }
 
     /// URL met http:// ervoor als er geen schema opgegeven is.
+    /// Ingebouwde demopagina (voor Apple-review en om klanten te tonen).
+    static let demoURL = "lumenplus-demo"
+    var isDemo: Bool { url.trimmed == Tile.demoURL }
+
     var resolvedURL: URL? {
+        if isDemo { return Bundle.main.url(forResource: "demo", withExtension: "html") }
         var s = url.trimmed
         if s.isEmpty { return nil }
         if !s.contains("://") { s = "http://" + s }
         return URL(string: s)
     }
 
-    var host: String? { resolvedURL?.host }
+    var host: String? { isDemo ? "Demo" : resolvedURL?.host }
 
     var isLocal: Bool {
         guard let h = host else { return false }
@@ -115,6 +120,27 @@ final class Store: ObservableObject {
         biometricEnabled = d.object(forKey: "pin.bio") as? Bool ?? true
         hasPin = !Keychain.get("pin.hash").isEmpty
         tiles = (0..<Self.tileCount).map { load($0) }
+        #if targetEnvironment(simulator)
+        if d.bool(forKey: "LPDemo") { loadDemo() }   // screenshots in de simulator
+        #endif
+    }
+
+    /// Demo-configuratie: ingebouwde demo-bediening, website Lumen Plus en Sonos.
+    func loadDemo() {
+        for i in 0..<Self.tileCount {
+            var t = Tile(index: i)
+            switch i {
+            case 0:
+                t.type = .web; t.label = "Domotica (demo)"; t.url = Tile.demoURL; t.autofill = false
+            case 1:
+                t.type = .web; t.label = "Lumen Plus"; t.url = "https://www.lumenplus.be"; t.autofill = false
+            case 2:
+                t = defaultTile(2); t.type = .app
+            default:
+                t = defaultTile(i)
+            }
+            save(t, password: "")
+        }
     }
 
     /// Standaard: 1 lokaal, 2 extern, 3 Sonos, 4-8 vrij.

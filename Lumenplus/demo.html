@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Demo domotica</title>
+<style>
+  :root { --bg:#121417; --card:#1e2228; --card2:#262b33; --acc:#f5b301; --txt:#f2f2f2; --dim:#9aa3ad; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:16px -apple-system, system-ui, sans-serif; padding:16px 16px 40px; }
+  .banner { background:#2a2412; color:var(--acc); border-radius:10px; padding:8px 12px; font-size:13px; margin-bottom:14px; }
+  h2 { font-size:14px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; margin:22px 4px 10px; font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+  .card { background:var(--card); border-radius:14px; padding:14px; min-height:96px; display:flex; flex-direction:column; justify-content:space-between; user-select:none; }
+  .card .name { font-weight:600; }
+  .card .state { color:var(--dim); font-size:13px; margin-top:4px; }
+  .card.on { background:var(--card2); box-shadow: inset 0 0 0 2px var(--acc); }
+  .card.on .state { color:var(--acc); }
+  .icon { font-size:26px; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  button { flex:1; background:#323843; color:var(--txt); border:0; border-radius:10px; padding:10px 0; font-size:15px; }
+  button:active { background:var(--acc); color:#000; }
+  input[type=range] { width:100%; accent-color:var(--acc); margin-top:8px; }
+  .big { font-size:28px; font-weight:700; }
+  .scene { text-align:center; justify-content:center; }
+</style>
+</head>
+<body>
+<div class="banner">Demo – voorbeeld van een domotica-bediening. Bij een klant toont deze knop de eigen installatie.</div>
+
+<h2>Sferen</h2>
+<div class="grid">
+  <div class="card scene" onclick="scene('thuis')"><div class="icon">🏠</div><div class="name">Thuiskomen</div></div>
+  <div class="card scene" onclick="scene('avond')"><div class="icon">🌙</div><div class="name">Avond</div></div>
+  <div class="card scene" onclick="scene('weg')"><div class="icon">🔒</div><div class="name">Alles uit</div></div>
+</div>
+
+<h2>Verlichting</h2>
+<div class="grid" id="lights"></div>
+
+<h2>Rolluiken</h2>
+<div class="grid" id="shutters"></div>
+
+<h2>Verwarming</h2>
+<div class="grid">
+  <div class="card">
+    <div><div class="name">Woonkamer</div><div class="state">Gemeten 20,6 °C</div></div>
+    <div class="big" id="sp">21,0 °C</div>
+    <div class="row"><button onclick="temp(-0.5)">−</button><button onclick="temp(0.5)">+</button></div>
+  </div>
+</div>
+
+<script>
+  var S = JSON.parse(localStorage.getItem('lp-demo') || 'null') || {
+    lights: [['Woonkamer', 1, 80], ['Keuken', 0, 100], ['Eettafel', 1, 60], ['Terras', 0, 100], ['Hal', 0, 100], ['Slaapkamer', 0, 40]],
+    shutters: [['Woonkamer', 100], ['Keuken', 100], ['Slaapkamer', 0]],
+    sp: 21
+  };
+  function save() { localStorage.setItem('lp-demo', JSON.stringify(S)); }
+  function render() {
+    var l = document.getElementById('lights'); l.innerHTML = '';
+    S.lights.forEach(function (x, i) {
+      var c = document.createElement('div'); c.className = 'card' + (x[1] ? ' on' : '');
+      c.innerHTML = '<div><div class="icon">💡</div><div class="name">' + x[0] + '</div><div class="state">' +
+        (x[1] ? 'Aan · ' + x[2] + '%' : 'Uit') + '</div></div>';
+      c.onclick = function (e) { if (e.target.tagName !== 'INPUT') { x[1] = x[1] ? 0 : 1; save(); render(); } };
+      var r = document.createElement('input'); r.type = 'range'; r.min = 5; r.max = 100; r.value = x[2];
+      r.oninput = function () { x[2] = +r.value; x[1] = 1; save(); render(); };
+      c.appendChild(r); l.appendChild(c);
+    });
+    var s = document.getElementById('shutters'); s.innerHTML = '';
+    S.shutters.forEach(function (x) {
+      var c = document.createElement('div'); c.className = 'card';
+      c.innerHTML = '<div><div class="name">' + x[0] + '</div><div class="state">' +
+        (x[1] >= 100 ? 'Open' : x[1] <= 0 ? 'Dicht' : x[1] + '% open') + '</div></div>';
+      var row = document.createElement('div'); row.className = 'row';
+      [['▲', 100], ['■', -1], ['▼', 0]].forEach(function (b) {
+        var bt = document.createElement('button'); bt.textContent = b[0];
+        bt.onclick = function () { if (b[1] >= 0) x[1] = b[1]; else x[1] = 50; save(); render(); };
+        row.appendChild(bt);
+      });
+      c.appendChild(row); s.appendChild(c);
+    });
+    document.getElementById('sp').textContent = S.sp.toFixed(1).replace('.', ',') + ' °C';
+  }
+  function temp(d) { S.sp = Math.min(28, Math.max(12, S.sp + d)); save(); render(); }
+  function scene(n) {
+    S.lights.forEach(function (x, i) {
+      x[1] = n === 'weg' ? 0 : n === 'thuis' ? (i < 3 || i === 4 ? 1 : 0) : (i === 0 || i === 2 ? 1 : 0);
+      if (n === 'avond' && x[1]) x[2] = 40;
+    });
+    S.shutters.forEach(function (x) { x[1] = n === 'thuis' ? 100 : 0; });
+    save(); render();
+  }
+  render();
+</script>
+</body>
+</html>

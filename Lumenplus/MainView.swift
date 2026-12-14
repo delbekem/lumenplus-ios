@@ -15,12 +15,22 @@ struct MainView: View {
                     header
                     let tiles = store.tiles.filter { $0.type != .off }
                     if tiles.isEmpty {
-                        Button { unlock(.settings) } label: {
-                            Text("Tik hier of op het tandwiel om de knoppen in te stellen")
+                        VStack(spacing: 20) {
+                            Spacer()
+                            Text("Nog geen knoppen ingesteld.\nUw installateur stelt de app voor u in.")
                                 .font(.body).foregroundColor(Theme.dim)
                                 .multilineTextAlignment(.center)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            Button { unlock(.settings) } label: {
+                                Label("Knoppen instellen", systemImage: "gearshape").frame(maxWidth: 320)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            Button { store.loadDemo() } label: {
+                                Label("Demo bekijken", systemImage: "play.rectangle").frame(maxWidth: 320)
+                            }
+                            .buttonStyle(.bordered)
+                            Spacer()
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         grid(tiles, wide: geo.size.width >= 600 || geo.size.width > geo.size.height)
                     }
@@ -39,6 +49,7 @@ struct MainView: View {
                 }
             }
         }
+        .onAppear(perform: screenshotRoute)
         .sheet(isPresented: $showPin) {
             PinSheet { if let r = pendingRoute { path.append(r) }; pendingRoute = nil }
                 .environmentObject(store)
@@ -108,6 +119,20 @@ struct MainView: View {
     }
 
     // MARK: acties
+
+    /// Enkel in de simulator: rechtstreeks naar een scherm springen voor App Store-screenshots.
+    private func screenshotRoute() {
+        #if targetEnvironment(simulator)
+        guard path.isEmpty, let s = UserDefaults.standard.string(forKey: "LPScreen") else { return }
+        switch s {
+        case "web": path = [.web(0)]
+        case "about": path = [.about]
+        case "settings": path = [.settings]
+        case "edit": path = [.settings, .edit(0)]
+        default: break
+        }
+        #endif
+    }
 
     private func open(_ t: Tile) {
         guard t.isUsable else { unlock(.edit(t.index)); return }

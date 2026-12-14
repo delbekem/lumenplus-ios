@@ -115,7 +115,11 @@ final class WebModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDele
         error = nil
         httpAuthAttempts = 0
         guard let url = tile.resolvedURL else { error = "Geen geldig adres ingesteld."; return }
-        webView.load(URLRequest(url: url))
+        if url.isFileURL {
+            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        } else {
+            webView.load(URLRequest(url: url))
+        }
     }
 
     // MARK: navigatie

@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Binding var path: [Route]
     @State private var showNewPin = false
     @State private var confirmClear = false
+    @State private var confirmDemo = false
 
     var body: some View {
         Form {
@@ -55,6 +56,14 @@ struct SettingsView: View {
             }
 
             Section {
+                Button("Demo-configuratie laden") { confirmDemo = true }
+            } header: {
+                Text("Demo")
+            } footer: {
+                Text("Vervangt alle knoppen door een voorbeeld met een ingebouwde demo-bediening.")
+            }
+
+            Section {
                 Text("lumenplus \(Branding.version) · Lumen Plus, Deerlijk")
                     .font(.caption).foregroundColor(Theme.dim)
                     .frame(maxWidth: .infinity)
@@ -66,6 +75,10 @@ struct SettingsView: View {
         .confirmationDialog("Pincode wissen? De instellingen zijn dan voor iedereen toegankelijk.",
                             isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Pincode wissen", role: .destructive) { store.setPin("") }
+        }
+        .confirmationDialog("Alle knoppen vervangen door de demo-configuratie?",
+                            isPresented: $confirmDemo, titleVisibility: .visible) {
+            Button("Demo laden", role: .destructive) { store.loadDemo() }
         }
     }
 
