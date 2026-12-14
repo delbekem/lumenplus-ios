@@ -83,6 +83,7 @@ extension String {
 enum Branding {
     static let name = "Lumen Plus · domotica & beveiliging"
     static let email = "info@lumenplus.be"
+    static let privacyURL = "https://lumenplus.be/privacy-app.html"
     static let vat = "BE 0466.517.243"
     static let address = "Waregemstraat 22\n8540 Deerlijk"
     static let phone = "+32 476 39 37 68"

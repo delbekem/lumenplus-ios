@@ -37,6 +37,9 @@ struct AboutView: View {
                             open("https://maps.apple.com/?q=" + q)
                         }
                     }
+                    action("Privacybeleid", "hand.raised.fill") {
+                        open(Branding.privacyURL)
+                    }
                 }
                 .padding(.top, 12)
 

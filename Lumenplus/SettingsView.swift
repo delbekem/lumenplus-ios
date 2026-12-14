@@ -64,6 +64,7 @@ struct SettingsView: View {
             }
 
             Section {
+                Link("Privacybeleid", destination: URL(string: Branding.privacyURL)!)
                 Text("lumenplus \(Branding.version) · Lumen Plus, Deerlijk")
                     .font(.caption).foregroundColor(Theme.dim)
                     .frame(maxWidth: .infinity)
