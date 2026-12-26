@@ -7,6 +7,7 @@ struct TileEditView: View {
     @State private var t = Tile(index: 0)
     @State private var password = ""
     @State private var loaded = false
+    @State private var showPicker = false
 
     var body: some View {
         Form {
@@ -46,6 +47,14 @@ struct TileEditView: View {
 
             if t.type == .app {
                 Section {
+                    Button {
+                        showPicker = true
+                    } label: {
+                        Label(t.appScheme.trimmed.isEmpty ? "App kiezen uit lijst" : "Andere app kiezen uit lijst",
+                              systemImage: "list.bullet")
+                    }
+                }
+                Section {
                     TextField("URL-scheme, bv. sonos://", text: $t.appScheme)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField("App Store-link (reserve)", text: $t.appStoreURL)
@@ -53,16 +62,7 @@ struct TileEditView: View {
                 } header: {
                     Text("App openen")
                 } footer: {
-                    Text("iOS laat niet toe om een lijst van geïnstalleerde apps op te vragen. Een app openen kan enkel via de URL-scheme van die app. Lukt dat niet (app niet geïnstalleerd of geen scheme), dan opent de App Store-link.")
-                }
-                Section("Snel invullen") {
-                    ForEach(AppPreset.all) { p in
-                        Button(p.name) {
-                            t.appScheme = p.scheme
-                            t.appStoreURL = p.store
-                            if t.label.trimmed.isEmpty || t.label == "App" { t.label = p.name }
-                        }
-                    }
+                    Text("Ingevuld via de lijst, of manueel voor een andere app. Lukt openen niet (app niet geïnstalleerd), dan opent de App Store-link.")
                 }
             }
         }
@@ -71,6 +71,15 @@ struct TileEditView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Bewaren") { save() }.bold()
+            }
+        }
+        .sheet(isPresented: $showPicker) {
+            AppPickerSheet { p in
+                t.appScheme = p.scheme
+                t.appStoreURL = p.store
+                if t.label.trimmed.isEmpty || t.label == "App" || AppPreset.all.contains(where: { $0.name == t.label }) {
+                    t.label = p.name
+                }
             }
         }
         .onAppear {
@@ -91,14 +100,79 @@ struct TileEditView: View {
     }
 }
 
-/// Voorbeeld-apps. De scheme moet per app getest worden; de App Store-link is altijd de reserve.
+/// Bekende apps met hun URL-scheme. iOS geeft geen lijst van geïnstalleerde apps; via canOpenURL
+/// kan wel nagegaan worden of een app uit deze lijst op het toestel staat (scheme moet ook in
+/// LSApplicationQueriesSchemes in Info.plist staan). Andere apps: URL-scheme manueel invullen.
 struct AppPreset: Identifiable {
     let name: String
     let scheme: String
     let store: String
+    let icon: String
     var id: String { name }
 
     static let all: [AppPreset] = [
-        AppPreset(name: "Sonos", scheme: "sonos://", store: "https://apps.apple.com/app/id1488977981"),
+        AppPreset(name: "Sonos", scheme: "sonos://", store: "https://apps.apple.com/app/id1488977981", icon: "hifispeaker.2.fill"),
+        AppPreset(name: "Spotify", scheme: "spotify://", store: "", icon: "music.note"),
+        AppPreset(name: "Apple Music", scheme: "music://", store: "", icon: "music.note.list"),
+        AppPreset(name: "YouTube", scheme: "youtube://", store: "", icon: "play.rectangle.fill"),
+        AppPreset(name: "Netflix", scheme: "nflx://", store: "", icon: "tv.fill"),
+        AppPreset(name: "Woning (Apple Home)", scheme: "com.apple.home://", store: "", icon: "house.fill"),
+        AppPreset(name: "Home Assistant", scheme: "homeassistant://", store: "", icon: "house.circle.fill"),
+        AppPreset(name: "WhatsApp", scheme: "whatsapp://", store: "", icon: "message.fill"),
+        AppPreset(name: "Google Maps", scheme: "comgooglemaps://", store: "", icon: "map.fill"),
     ]
+}
+
+/// Lijst om een app te kiezen; geïnstalleerde apps bovenaan met een vinkje.
+struct AppPickerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let onPick: (AppPreset) -> Void
+    @State private var installed: Set<String> = []
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(sorted) { p in
+                        Button {
+                            onPick(p)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: p.icon).foregroundColor(Theme.accent).frame(width: 28)
+                                Text(p.name).foregroundColor(.white)
+                                Spacer()
+                                if installed.contains(p.scheme) {
+                                    Label("Geïnstalleerd", systemImage: "checkmark.circle.fill")
+                                        .labelStyle(.iconOnly).foregroundColor(.green)
+                                } else {
+                                    Text("niet gevonden").font(.caption).foregroundColor(Theme.dim)
+                                }
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("iOS laat apps niet toe om alle geïnstalleerde apps op te vragen. Deze lijst bevat apps die de app kan herkennen. Staat een app er niet tussen, vul dan de URL-scheme manueel in.")
+                }
+            }
+            .navigationTitle("App kiezen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuleren") { dismiss() } }
+            }
+            .onAppear {
+                installed = Set(AppPreset.all.compactMap { p in
+                    guard let u = URL(string: p.scheme), UIApplication.shared.canOpenURL(u) else { return nil }
+                    return p.scheme
+                })
+            }
+        }
+    }
+
+    private var sorted: [AppPreset] {
+        AppPreset.all.sorted { a, b in
+            let ia = installed.contains(a.scheme), ib = installed.contains(b.scheme)
+            return ia != ib ? ia : a.name < b.name
+        }
+    }
 }
