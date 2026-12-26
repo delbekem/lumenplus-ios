@@ -120,6 +120,7 @@ struct AppPreset: Identifiable {
         AppPreset(name: "Home Assistant", scheme: "homeassistant://", store: "", icon: "house.circle.fill"),
         AppPreset(name: "WhatsApp", scheme: "whatsapp://", store: "", icon: "message.fill"),
         AppPreset(name: "Google Maps", scheme: "comgooglemaps://", store: "", icon: "map.fill"),
+        AppPreset(name: "Google Home", scheme: "googlehome://", store: "", icon: "homekit"),
     ]
 }
 
@@ -128,6 +129,7 @@ struct AppPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     let onPick: (AppPreset) -> Void
     @State private var installed: Set<String> = []
+    @State private var shortcutName = ""
 
     var body: some View {
         NavigationStack {
@@ -152,7 +154,25 @@ struct AppPickerSheet: View {
                         }
                     }
                 } footer: {
-                    Text("iOS laat apps niet toe om alle geïnstalleerde apps op te vragen. Deze lijst bevat apps die de app kan herkennen. Staat een app er niet tussen, vul dan de URL-scheme manueel in.")
+                    Text("iOS laat apps niet toe om alle geïnstalleerde apps op te vragen. Deze lijst bevat apps die de app kan herkennen.")
+                }
+
+                Section {
+                    TextField("Naam van de opdracht, bv. Open Ring", text: $shortcutName)
+                        .autocorrectionDisabled()
+                    Button("Deze opdracht gebruiken") {
+                        let n = shortcutName.trimmed
+                        let enc = n.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)?
+                            .replacingOccurrences(of: "&", with: "%26") ?? n
+                        onPick(AppPreset(name: n, scheme: "shortcuts://run-shortcut?name=" + enc,
+                                         store: "", icon: "square.stack.3d.up.fill"))
+                        dismiss()
+                    }
+                    .disabled(shortcutName.trimmed.isEmpty)
+                } header: {
+                    Text("Elke andere app (via Opdrachten)")
+                } footer: {
+                    Text("Voor apps die niet in de lijst staan (camera's, alarm, Shelly…): maak in de app Opdrachten een opdracht met de actie \"Open app\" en kies de app. Vul hier exact dezelfde naam in. Bij het openen verschijnt heel even de app Opdrachten.")
                 }
             }
             .navigationTitle("App kiezen")
