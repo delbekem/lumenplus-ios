@@ -62,7 +62,11 @@ struct TileEditView: View {
                 } header: {
                     Text("App openen")
                 } footer: {
-                    Text("Ingevuld via de lijst, of manueel voor een andere app. Lukt openen niet (app niet geïnstalleerd), dan opent de App Store-link.")
+                    if let n = shortcutName(t.appScheme) {
+                        Text("Deze app opent via de app Opdrachten. Maak daar eenmalig een opdracht met exact de naam \"\(n)\" en de actie \"Open app\" (kies de app). Bij het openen verschijnt Opdrachten heel even.")
+                    } else {
+                        Text("Ingevuld via de lijst, of manueel voor een andere app. Lukt openen niet (app niet geïnstalleerd), dan opent de App Store-link.")
+                    }
                 }
             }
         }
@@ -75,7 +79,7 @@ struct TileEditView: View {
         }
         .sheet(isPresented: $showPicker) {
             AppPickerSheet { p in
-                t.appScheme = p.scheme
+                t.appScheme = p.resolvedScheme
                 t.appStoreURL = p.store
                 if t.label.trimmed.isEmpty || t.label == "App" || AppPreset.all.contains(where: { $0.name == t.label }) {
                     t.label = p.name
@@ -88,6 +92,14 @@ struct TileEditView: View {
             t = store.tile(index)
             password = store.password(for: index)
         }
+    }
+
+    /// Naam van de opdracht als de knop via Opdrachten opent, anders nil.
+    private func shortcutName(_ scheme: String) -> String? {
+        guard scheme.hasPrefix("shortcuts://run-shortcut"),
+              let c = URLComponents(string: scheme),
+              let n = c.queryItems?.first(where: { $0.name == "name" })?.value else { return nil }
+        return n
     }
 
     private func save() {
@@ -108,7 +120,18 @@ struct AppPreset: Identifiable {
     let scheme: String
     let store: String
     let icon: String
+    /// true = app zonder (gekende) URL-scheme: openen via een opdracht "Open <naam>" in Opdrachten.
+    var viaShortcut: Bool = false
     var id: String { name }
+
+    static func shortcutURL(_ name: String) -> String {
+        let enc = name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)?
+            .replacingOccurrences(of: "&", with: "%26") ?? name
+        return "shortcuts://run-shortcut?name=" + enc
+    }
+
+    /// Wat er in de knop komt.
+    var resolvedScheme: String { viaShortcut ? Self.shortcutURL("Open " + name) : scheme }
 
     static let all: [AppPreset] = [
         AppPreset(name: "Sonos", scheme: "sonos://", store: "https://apps.apple.com/app/id1488977981", icon: "hifispeaker.2.fill"),
@@ -121,6 +144,12 @@ struct AppPreset: Identifiable {
         AppPreset(name: "WhatsApp", scheme: "whatsapp://", store: "", icon: "message.fill"),
         AppPreset(name: "Google Maps", scheme: "comgooglemaps://", store: "", icon: "map.fill"),
         AppPreset(name: "Google Home", scheme: "googlehome://", store: "", icon: "homekit"),
+        // Geen gedocumenteerde URL-scheme gevonden (dec 2026) -> via Opdrachten; App Store-link als reserve
+        AppPreset(name: "BlueEye", scheme: "", store: "https://apps.apple.com/app/id1563699013", icon: "shield.lefthalf.filled", viaShortcut: true),
+        AppPreset(name: "DMSS", scheme: "", store: "https://apps.apple.com/app/id1493268178", icon: "video.fill", viaShortcut: true),
+        AppPreset(name: "Shelly", scheme: "", store: "https://apps.apple.com/app/id1660045967", icon: "switch.2", viaShortcut: true),
+        AppPreset(name: "HEOS", scheme: "", store: "https://apps.apple.com/app/id843129434", icon: "hifispeaker.fill", viaShortcut: true),
+        AppPreset(name: "HomeWizard Energy", scheme: "", store: "https://apps.apple.com/app/id1492427207", icon: "bolt.fill", viaShortcut: true),
     ]
 }
 
@@ -144,7 +173,9 @@ struct AppPickerSheet: View {
                                 Image(systemName: p.icon).foregroundColor(Theme.accent).frame(width: 28)
                                 Text(p.name).foregroundColor(.white)
                                 Spacer()
-                                if installed.contains(p.scheme) {
+                                if p.viaShortcut {
+                                    Text("via Opdrachten").font(.caption).foregroundColor(Theme.dim)
+                                } else if installed.contains(p.scheme) {
                                     Label("Geïnstalleerd", systemImage: "checkmark.circle.fill")
                                         .labelStyle(.iconOnly).foregroundColor(.green)
                                 } else {
@@ -162,9 +193,7 @@ struct AppPickerSheet: View {
                         .autocorrectionDisabled()
                     Button("Deze opdracht gebruiken") {
                         let n = shortcutName.trimmed
-                        let enc = n.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)?
-                            .replacingOccurrences(of: "&", with: "%26") ?? n
-                        onPick(AppPreset(name: n, scheme: "shortcuts://run-shortcut?name=" + enc,
+                        onPick(AppPreset(name: n, scheme: AppPreset.shortcutURL(n),
                                          store: "", icon: "square.stack.3d.up.fill"))
                         dismiss()
                     }
@@ -182,7 +211,7 @@ struct AppPickerSheet: View {
             }
             .onAppear {
                 installed = Set(AppPreset.all.compactMap { p in
-                    guard let u = URL(string: p.scheme), UIApplication.shared.canOpenURL(u) else { return nil }
+                    guard !p.viaShortcut, let u = URL(string: p.scheme), UIApplication.shared.canOpenURL(u) else { return nil }
                     return p.scheme
                 })
             }
